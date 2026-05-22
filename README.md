@@ -69,15 +69,21 @@ Expected images:
 
 ```text
 frontend-only release:
-  ghcr.io/chriskeAlerant/kargo-demo-store-front:v1.0.4
+  ghcr.io/chriskealerant/kargo-demo-store-front:v1.0.4
 
 backend-bundle release:
-  ghcr.io/chriskeAlerant/kargo-demo-product-service:v1.2.1
-  ghcr.io/chriskeAlerant/kargo-demo-order-service:v1.2.1
+  ghcr.io/chriskealerant/kargo-demo-product-service:v1.2.1
+  ghcr.io/chriskealerant/kargo-demo-order-service:v1.2.1
 ```
 
 For the first kind-based demo, make the GHCR packages public. Private GHCR
 packages require imagePullSecrets in the cluster.
+
+Initial `v1.0.0` images for the Helm defaults can be created with:
+
+```sh
+./scripts/release-initial-images.sh
+```
 
 After running the workflows, check the expected image manifests:
 

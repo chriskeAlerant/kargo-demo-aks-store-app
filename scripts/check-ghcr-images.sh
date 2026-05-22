@@ -2,6 +2,7 @@
 set -euo pipefail
 
 OWNER=${GITHUB_OWNER:-chriskeAlerant}
+GHCR_OWNER=${OWNER,,}
 FRONTEND_VERSION=${FRONTEND_VERSION:-v1.0.4}
 BACKEND_VERSION=${BACKEND_VERSION:-v1.2.1}
 
@@ -12,9 +13,9 @@ packages=(
 )
 
 images=(
-  "ghcr.io/$OWNER/kargo-demo-store-front:$FRONTEND_VERSION"
-  "ghcr.io/$OWNER/kargo-demo-product-service:$BACKEND_VERSION"
-  "ghcr.io/$OWNER/kargo-demo-order-service:$BACKEND_VERSION"
+  "ghcr.io/$GHCR_OWNER/kargo-demo-store-front:$FRONTEND_VERSION"
+  "ghcr.io/$GHCR_OWNER/kargo-demo-product-service:$BACKEND_VERSION"
+  "ghcr.io/$GHCR_OWNER/kargo-demo-order-service:$BACKEND_VERSION"
 )
 
 cat <<NOTE
@@ -51,9 +52,8 @@ check_package_visibility() {
   echo
   echo "Checking GHCR package visibility via GitHub API"
   for package in "${packages[@]}"; do
-    visibility=$(gh api "$api_prefix/packages/container/$package" --jq .visibility 2>/dev/null || true)
-    if [[ -z "$visibility" ]]; then
-      echo "UNKNOWN: $package is not visible via API yet. It may not exist or may require package permissions."
+    if ! visibility=$(gh api "$api_prefix/packages/container/$package" --jq .visibility 2>/dev/null); then
+      echo "UNKNOWN: $package visibility could not be read via API. The gh token may need read:packages."
       continue
     fi
     if [[ "$visibility" == "public" ]]; then
