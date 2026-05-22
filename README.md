@@ -2,17 +2,17 @@
 
 Minimal application-source repository for a Kargo continuous promotion demo.
 
-This repository starts with placeholder implementations for the three promoted
-AKS Store services:
+This repository contains placeholder implementations for the three promoted AKS
+Store services:
 
 - `store-front`
 - `product-service`
 - `order-service`
 
-Each service is intentionally small, builds as a container image, exposes HTTP
-health/version endpoints, and reads its deployed version from `APP_VERSION`.
-The service directories are designed to be replaced later with the matching
-source from `Azure-Samples/aks-store-demo`.
+Each service builds as a container image, exposes HTTP health/version endpoints,
+and reads its deployed version from `APP_VERSION`. The service directories are
+small on purpose so they can later be replaced with the matching source from
+`Azure-Samples/aks-store-demo`.
 
 ## Services
 
@@ -23,21 +23,68 @@ Each service exposes:
 - `GET /healthz` - liveness probe endpoint
 - `GET /readyz` - readiness probe endpoint
 
-## Release Images
+## Release Streams
 
-The workflow at `.github/workflows/release-images.yaml` builds and pushes all
-three promoted images to GHCR using the same semantic version tag.
+The demo now has two independent release streams.
 
-Run it from GitHub Actions with a version such as:
+Frontend stream:
+
+- Workflow: `.github/workflows/release-frontend.yaml`
+- Builds only `store-front`
+- Pushes `ghcr.io/<owner>/kargo-demo-store-front:<version>`
+- Kargo promotes this image independently
+
+Backend bundle stream:
+
+- Workflow: `.github/workflows/release-backend-bundle.yaml`
+- Builds `product-service` and `order-service` with the same version
+- Pushes `ghcr.io/<owner>/kargo-demo-product-service:<version>`
+- Pushes `ghcr.io/<owner>/kargo-demo-order-service:<version>`
+- Kargo promotes both backend images together as one Freight
+
+Both workflows require semantic tags matching:
 
 ```text
-v1.0.0
+^v[0-9]+\.[0-9]+\.[0-9]+$
 ```
 
-The pushed images are:
+## Trigger Releases
 
-- `ghcr.io/<owner>/kargo-demo-store-front:<version>`
-- `ghcr.io/<owner>/kargo-demo-product-service:<version>`
-- `ghcr.io/<owner>/kargo-demo-order-service:<version>`
+From the GitHub UI, open Actions and run either `Release frontend` or `Release
+backend bundle` with a version such as `v1.0.4`.
 
-The workflow uses `GITHUB_TOKEN` with `packages: write` permission.
+Using GitHub CLI:
+
+```sh
+gh workflow run release-frontend.yaml \
+  --repo chriskeAlerant/kargo-demo-aks-store-app \
+  -f version=v1.0.4
+
+gh workflow run release-backend-bundle.yaml \
+  --repo chriskeAlerant/kargo-demo-aks-store-app \
+  -f version=v1.2.1
+```
+
+Expected images:
+
+```text
+frontend-only release:
+  ghcr.io/chriskeAlerant/kargo-demo-store-front:v1.0.4
+
+backend-bundle release:
+  ghcr.io/chriskeAlerant/kargo-demo-product-service:v1.2.1
+  ghcr.io/chriskeAlerant/kargo-demo-order-service:v1.2.1
+```
+
+For the first kind-based demo, make the GHCR packages public. Private GHCR
+packages require imagePullSecrets in the cluster.
+
+After running the workflows, check the expected image manifests:
+
+```sh
+./scripts/check-ghcr-images.sh
+```
+
+The older `.github/workflows/release-images.yaml` workflow is retained only as a
+fallback for building all three images with the same version. It is not the main
+demo path.
