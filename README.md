@@ -48,6 +48,13 @@ Both workflows require semantic tags matching:
 ^v[0-9]+\.[0-9]+\.[0-9]+$
 ```
 
+Manual Freight Assembly stream:
+
+- Workflow: `.github/workflows/release-service.yaml`
+- Builds exactly one selected service
+- Used by the GitOps repository's `manual-freight` scenario
+- Enables mixed-version Freight Assembly in the Kargo UI
+
 ## Trigger Releases
 
 From the GitHub UI, open Actions and run either `Release frontend` or `Release
@@ -63,6 +70,25 @@ gh workflow run release-frontend.yaml \
 gh workflow run release-backend-bundle.yaml \
   --repo chriskeAlerant/kargo-demo-aks-store-app \
   -f version=v1.2.1
+```
+
+For the manual Freight Assembly scenario, build each service independently:
+
+```sh
+gh workflow run release-service.yaml \
+  --repo chriskeAlerant/kargo-demo-aks-store-app \
+  -f service=store-front \
+  -f version=v1.0.7
+
+gh workflow run release-service.yaml \
+  --repo chriskeAlerant/kargo-demo-aks-store-app \
+  -f service=product-service \
+  -f version=v1.3.2
+
+gh workflow run release-service.yaml \
+  --repo chriskeAlerant/kargo-demo-aks-store-app \
+  -f service=order-service \
+  -f version=v1.1.9
 ```
 
 Expected images:

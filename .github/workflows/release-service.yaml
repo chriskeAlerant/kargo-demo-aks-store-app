@@ -1,0 +1,87 @@
+name: Release service
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Service to release
+        required: true
+        type: choice
+        options:
+          - store-front
+          - product-service
+          - order-service
+      version:
+        description: Version, e.g. v1.0.7
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-push:
+    name: Build ${{ inputs.service }}
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+
+    steps:
+      - name: Validate version
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must match ^v[0-9]+\.[0-9]+\.[0-9]+$" >&2
+            exit 1
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Normalize owner
+        id: owner
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve service image
+        id: service
+        run: |
+          case "${{ inputs.service }}" in
+            store-front)
+              echo "context=services/store-front" >> "$GITHUB_OUTPUT"
+              echo "image=kargo-demo-store-front" >> "$GITHUB_OUTPUT"
+              ;;
+            product-service)
+              echo "context=services/product-service" >> "$GITHUB_OUTPUT"
+              echo "image=kargo-demo-product-service" >> "$GITHUB_OUTPUT"
+              ;;
+            order-service)
+              echo "context=services/order-service" >> "$GITHUB_OUTPUT"
+              echo "image=kargo-demo-order-service" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "unsupported service: ${{ inputs.service }}" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push service image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ steps.service.outputs.context }}
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ steps.owner.outputs.owner }}/${{ steps.service.outputs.image }}:${{ inputs.version }}
+          build-args: |
+            APP_VERSION=${{ inputs.version }}
